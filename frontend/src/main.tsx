@@ -372,6 +372,12 @@ function App() {
 										: showcase && page === 3
 											? "Explore recorded failures and recovery by scenario."
 											: descriptions[page]}
+								{job?.sources && (
+									<span className="block">
+										V1 baseline #{job.sources.V1.id} · V2 rerun #
+										{job.sources.V2.id}
+									</span>
+								)}
 							</p>
 						</div>
 						<div className="flex flex-wrap items-center gap-3">

@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from contracts import Agent, Request, contract
 from evaluator import summary, validate
 from jobs import agents, enqueue, initialize, read, scenarios, work, write
+from reports import markdown
 
 
 @asynccontextmanager
@@ -141,34 +142,7 @@ def report(id: int, fmt: Literal["json", "md"]):
             media_type="application/json",
             headers=headers,
         )
-    lines = [f"# EvalKit release report · Run {id}", str(job["created"])]
-    for version, gate in job["comparison"].items():
-        lines.extend(
-            [
-                f"## Agent {version} · {gate['verdict']}",
-                *[f"- {x}" for x in gate["reasons"]],
-                "",
-                *[
-                    f"- {k} — {v if v is not None else 'N/A'}"
-                    for k, v in gate["metrics"].items()
-                ],
-            ]
-        )
-    lines.append("## Evidence")
-    for r in job["runs"]:
-        lines.extend(
-            [
-                f"### {r['version']} · {r['scenario']} · {r['fault']}",
-                f"Model {r['model']} · {r['latency_ms']} ms · {r.get('tokens') or 'offline'} · estimated USD {r['cost_usd']:.8f}",
-                f"Claimed {r['claim']} — {', '.join(r['issues']) or 'Pass'}",
-                "",
-                *[
-                    f"- {k.title()} appointments `{json.dumps(r[k]['appointments'])}`"
-                    for k in ("before", "expected", "actual")
-                ],
-            ]
-        )
-    return Response("\n".join(lines), media_type="text/markdown", headers=headers)
+    return Response(markdown(job), media_type="text/markdown", headers=headers)
 
 
 @app.get("/api/health")

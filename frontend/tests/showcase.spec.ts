@@ -14,6 +14,12 @@ test("published Gemini evidence, version switching and reports", async ({
 		page.getByRole("button", { name, exact: true }).click();
 	await expect(page.getByText("Latency & token usage")).toBeVisible();
 	await expect(page.locator(".usage tbody tr")).toHaveCount(3);
+	await expect(page.getByText("V1 baseline #10 · V2 rerun #25")).toBeVisible();
+	await expect(page.locator(".hero strong")).toContainText("100%");
+	const v2 = page.locator(".usage tbody tr").nth(1);
+	for (const value of ["30 / 30", "2.34 s", "7.68 s", "$0.00146275"]) {
+		await expect(v2).toContainText(value);
+	}
 	await expect(page.locator(".usage tbody tr").last()).toContainText("$0.");
 	await expect(
 		page.getByRole("button", { name: "Run V1 vs V2 demo" }),
@@ -69,6 +75,8 @@ test("inspect a blocker, restore deep links and find the matching trace", async 
 	await page.goto("/");
 	await click("Agent V1");
 	await expect(page.locator(".hero strong")).toContainText("46.7%");
+	await page.getByLabel("Run history").selectOption("10");
+	await expect(page).toHaveURL(/job=10/);
 	await click("Agent V2");
 	await click("Inspect blocker");
 	await expect(page.getByText(/database matches the contract/i)).toBeVisible();

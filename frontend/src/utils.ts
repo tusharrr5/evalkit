@@ -57,6 +57,7 @@ export type Job = {
 	cases: Scenario[];
 	id: number;
 	created: string;
+	sources?: Record<"V1" | "V2", { id: number; created: string }>;
 	configs: Agent[];
 	status: string;
 	error: string;

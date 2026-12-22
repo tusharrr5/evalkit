@@ -4,24 +4,22 @@
 
 EvalKit tests appointment agents against PostgreSQL evidence. The local demo covers 30 synthetic requests in English, Hindi and Hinglish across seven fault conditions. It needs no model key.
 
-[Open the public dashboard](https://evalkit.tusharbhojwani.tech) · [Download the measured report](https://evalkit.tusharbhojwani.tech/benchmarks/10/report.json)
+[Open the public dashboard](https://evalkit.tusharbhojwani.tech) · [Download the measured report](https://evalkit.tusharbhojwani.tech/benchmarks/25/report.json)
 
 ## Gemini 3.1 Flash-Lite results
 
-On 22 December 2026, both policies ran the same 30 cases against independent PostgreSQL fixtures. All 81 incorrect references were rejected.
+On 22 December 2026, V2 reran all 30 cases after the conditional booking fix. Comparison #25 pairs these results with V1 from run #10 on identical fixtures. All 81 incorrect references were rejected.
 
 | Policy | Passed | Mean latency | P95 | Input / output tokens | Est. USD | Gate |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | V1 | 14 / 30 | 3.83 s | 13.98 s | 1,831 / 435 | $0.00111025 | Blocked |
-| V2 | 29 / 30 | 5.16 s | 19.03 s | 2,041 / 462 | $0.00120325 | Blocked |
+| V2 | 30 / 30 | 2.34 s | 7.68 s | 3,151 / 450 | $0.00146275 | Approved |
 
-V1 produced six false confirmations and six duplicate bookings. V2 avoided both. Its one failure was `repeat-en`. It verified an existing appointment and returned `verified`, while the frozen contract required `booked`. The saved verdict retains this strict distinction. Review the specific record and claim in State Inspector.
+V1 produced six false confirmations and six duplicate bookings. V2 avoided both. The [original V2 run](https://evalkit.tusharbhojwani.tech/#state-inspector?job=10&case=716) passed 29 of 30. In the [new conditional booking case](https://evalkit.tusharbhojwani.tech/#state-inspector?job=25&case=1113), V2 checked the existing appointment and returned `booked` without a duplicate.
 
-### Follow-up check
+Gemini rate-limited the rerun after 17 completed cases. The runner resumed from checkpoints. Metrics cover completed attempts and exclude the separate rate-limit wait.
 
-The [original failure](https://evalkit.tusharbhojwani.tech/#state-inspector?job=10&case=716) is preserved. The revised V2 prompt distinguishes a conditional request to book from a status inquiry. In one live rerun of `repeat-en`, V2 checked the existing appointment, returned `booked` and made no database change. The targeted check took 4.34 seconds and used 105 input and 18 output tokens. It does not replace the original release gate.
-
-Use **Inspect blocker** or select any mark in the release gate to open a record diff. Use **⌘ K** or **Ctrl K** to find requests, tool failures and pages. The selected case and run travel with a copied inspector URL.
+Select any mark in the release gate to open a record diff. Use **⌘ K** or **Ctrl K** to find requests, tool failures and pages. The selected case and run travel with a copied inspector URL.
 
 ## Run the demo
 
@@ -99,7 +97,7 @@ Run `npm test` in another frontend terminal with both services up. The smoke tes
 
 ## Live comparison and publication
 
-The [public benchmark](https://evalkit.tusharbhojwani.tech) is a read-only view of two completed PostgreSQL suites. Choose Gemini for the measured comparison or Demo for the scripted baseline. Visitors can filter by language, switch versions on one case, inspect the tool trace, simulate a broken evaluator and download both report formats. Creating scenarios, saving prompts and executing new jobs require the local stack.
+The [public benchmark](https://evalkit.tusharbhojwani.tech) is a read-only view of recorded PostgreSQL evaluations. Choose Gemini for the measured comparison or Demo for the scripted baseline. Visitors can filter by language, switch versions on one case, inspect the tool trace, simulate a broken evaluator and download both report formats. Creating scenarios, saving prompts and executing new jobs require the local stack.
 
 To measure both versions with Gemini 3.1 Flash-Lite, set the local key as described above, start Docker Compose and run the following from the repository root. Each version processes the same 30 synthetic cases. Requests can incur charges.
 
@@ -112,3 +110,6 @@ Note the printed suite ID. The runner checkpoints each result and retries tempor
 Mean and nearest-rank p95 cover completed attempts, including model setup, SDK retries and tool calls. Separate failed provider attempts have no reported token counts and are excluded. Cost estimates use the stored rates and include thinking tokens in output. The same Gemini model extracts structured intent for both versions. The Python policies choose tools and generate replies. These measurements describe the complete policies on a small synthetic suite.
 
 To refresh the public evidence, use the backend virtual environment and run `python backend/export_benchmark.py ID` with the local API running. This checks the fixtures, reports, token arithmetic and verdicts. Review the exported synthetic data and agent prompts before publishing. Run `npm run showcase` in `frontend/` and publish only `frontend/dist/`. The regular Docker build uses the local API.
+
+
+For a V2-only refresh, add `--v2-only` to the live suite command. Use `python backend/export_benchmark.py ID --baseline 10` to compare it with the archived V1 results. The local run contains only V2. The published comparison identifies both source runs and keeps the original comparison available in Run history.

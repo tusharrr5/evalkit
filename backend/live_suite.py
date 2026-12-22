@@ -10,7 +10,9 @@ from jobs import agents, enqueue, evaluate, read, write
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--resume", type=int)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--resume", type=int)
+    mode.add_argument("--v2-only", action="store_true")
     parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1)
     args = parser.parse_args()
     if not os.getenv("GEMINI_API_KEY"):
@@ -33,6 +35,7 @@ def main():
                 output_per_million=1.5,
             )
             for a in agents()
+            if not args.v2_only or a["version"] == "V2"
         ]
         run_id = enqueue(configs, dataset(), inline=True)["id"]
     job = read("SELECT * FROM jobs WHERE id=:id", id=run_id)[0]
