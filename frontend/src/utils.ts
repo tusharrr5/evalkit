@@ -15,6 +15,7 @@ export type Scenario = {
 	action: string;
 	fault: string;
 	fault_timing: string;
+	expected_outcome: { claim: string };
 };
 export type Row = {
 	id: number;

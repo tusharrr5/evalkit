@@ -306,7 +306,13 @@ export function Matrix({ job, inspect }: Props) {
 		</>
 	);
 }
-export function Inspector({ r }: { r: Run }) {
+export function Inspector({
+	r,
+	requiredClaim,
+}: {
+	r: Run;
+	requiredClaim?: string;
+}) {
 	const states = ["before", "expected", "actual"] as const;
 	return (
 		<>
@@ -323,6 +329,10 @@ export function Inspector({ r }: { r: Run }) {
 					<b>Agent</b> “{r.response}”
 				</div>
 				<div className={r.issues.length ? "bad notice" : "good notice"}>
+					<div className="mb-1">
+						Contract requires <b>{requiredClaim}</b> · Agent claimed{" "}
+						<b>{r.claim}</b>
+					</div>
 					Reality Check ·{" "}
 					{r.issues.join(" · ") || "Verified against PostgreSQL"}
 				</div>

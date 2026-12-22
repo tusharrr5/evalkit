@@ -18,6 +18,7 @@ test("published Gemini evidence, version switching and reports", async ({
 	await expect(
 		page.getByRole("button", { name: "Run V1 vs V2 demo" }),
 	).toHaveCount(0);
+	await expect(page.locator(".recharts-area-curve").first()).toBeVisible();
 	await page.screenshot({ path: "test-results/public-overview.png" });
 	await click("Compare agents");
 	await page.getByLabel("Filter faults by language").selectOption("hi");
@@ -47,7 +48,7 @@ test("published Gemini evidence, version switching and reports", async ({
 		const report = await page.request.get((await link.getAttribute("href"))!);
 		expect(report.ok()).toBeTruthy();
 		if (name === "JSON") expect((await report.json()).runs).toHaveLength(60);
-		else expect(await report.text()).toContain("Release".toLowerCase());
+		else expect(await report.text()).toContain("release report");
 	}
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.getByRole("button", { name: "Toggle sidebar" }).click();

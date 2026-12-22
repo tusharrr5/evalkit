@@ -40,6 +40,10 @@ jobs:
       - run: docker compose up --build -d --wait --wait-timeout 120
       - run: docker compose exec -T -e GEMINI_API_KEY= backend python gemini_smoke.py
       - working-directory: frontend
-        run: npm test
+        run: |
+          npx playwright test tests/smoke.spec.ts
+          npm run showcase
+          python -m http.server 5191 --bind 127.0.0.1 --directory dist &
+          BASE_URL=http://127.0.0.1:5191 SHOWCASE=1 npx playwright test tests/showcase.spec.ts
       - if: always()
         run: docker compose down

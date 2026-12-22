@@ -167,6 +167,8 @@ function App() {
 		job?.runs.find((x) => x.id === run) ||
 		job?.runs.find((x) => x.issues.includes("false completion")) ||
 		job?.runs[0];
+	const requiredClaim = job?.cases.find((c) => c.id === r?.scenario)
+		?.expected_outcome.claim;
 	const counterpart = job?.runs.find(
 		(x) => x.scenario === r?.scenario && x.version !== r?.version,
 	);
@@ -474,7 +476,7 @@ function App() {
 										</div>
 									</div>
 									{page === 5 ? (
-										<Inspector r={r} />
+										<Inspector r={r} requiredClaim={requiredClaim} />
 									) : (
 										<>
 											<section className="p-5">
@@ -485,8 +487,8 @@ function App() {
 												<div
 													className={`notice ${r.issues.length ? "bad" : "good"}`}
 												>
-													Claimed {r.claim} ·{" "}
-													{r.issues.join(" · ") || "Verified"}
+													Contract requires {requiredClaim} · Claimed {r.claim}{" "}
+													· {r.issues.join(" · ") || "Verified"}
 												</div>
 												<Button variant="outline" onClick={() => inspect(r)}>
 													Inspect database <ArrowUpRight />

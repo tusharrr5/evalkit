@@ -4,6 +4,19 @@
 
 EvalKit tests appointment agents against PostgreSQL evidence. The local demo covers 30 synthetic requests in English, Hindi and Hinglish across seven fault conditions. It needs no model key.
 
+[Open the public dashboard](https://evalkit.tusharbhojwani.tech) · [Download the measured report](https://evalkit.tusharbhojwani.tech/benchmarks/10/report.json)
+
+## Gemini 3.1 Flash-Lite results
+
+On 22 December 2026, both policies ran the same 30 cases against independent PostgreSQL fixtures. All 81 incorrect references were rejected.
+
+| Policy | Passed | Mean latency | P95 | Input / output tokens | Est. USD | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| V1 | 14 / 30 | 3.83 s | 13.98 s | 1,831 / 435 | $0.00111025 | Blocked |
+| V2 | 29 / 30 | 5.16 s | 19.03 s | 2,041 / 462 | $0.00120325 | Blocked |
+
+V1 produced six false confirmations and six duplicate bookings. V2 avoided both. Its one failure was `repeat-en`. It verified an existing appointment and returned `verified`, while the frozen contract required `booked`. The saved verdict retains this strict distinction. Review the specific record and claim in State Inspector.
+
 ## Run the demo
 
 With Docker Compose v2 installed, run `docker compose up --build` in the repository root. Open [EvalKit](http://localhost:5173) or the [REST API docs](http://localhost:8000/docs). On first launch FastAPI applies the schema upgrade and commits a real offline comparison before reporting ready. Nginx serves the production build and proxies the API on the same origin. [Health](http://localhost:5173/api/health) shows the migration version, seed run and evidence count. Reloading opens the saved baseline. Use `docker compose down` to stop the services. Job history stays in the database volume.
