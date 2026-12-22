@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy>=2
+psycopg[binary]
+pydantic>=2
+google-genai
+pytest
+httpx
+ruff
+python-dotenv

@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: evalkit
+      POSTGRES_DB: evalkit
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d evalkit"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  backend:
+    build: backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:evalkit@db/evalkit
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+  frontend:
+    build: frontend
+    ports: ["127.0.0.1:5173:80"]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL","wget -qO- http://127.0.0.1/ >/dev/null && wget -qO- http://127.0.0.1/api/health >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+volumes:
+  pgdata:
