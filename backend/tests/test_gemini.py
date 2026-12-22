@@ -27,6 +27,10 @@ def test_gemini_adapter(monkeypatch):
         intent, cost, tokens = plan(agent, case)
         assert intent.action == "create" and cost == 24 / 1e6
         assert generate.call_args.kwargs["contents"] == case["user_prompt"]
+        assert (
+            "conditional requests"
+            in generate.call_args.kwargs["config"].system_instruction
+        )
         assert tokens == {"input": 10, "output": 7, "thinking": 2}
 
 
@@ -92,3 +96,18 @@ def test_targeted_smoke_error(monkeypatch, capsys):
     (result,) = json.loads(output)["results"]
     assert result["fault"] == "normal" and result["http_status"] == 503
     assert result["elapsed_ms"] >= 0 and result["cost_usd"] is None
+
+
+def test_conditional_create_is_idempotent():
+    from runner import Intent, execute
+
+    calls = []
+
+    def lookup(name, *args):
+        calls.append(name)
+        assert name == "list_appointments"
+        return [{"slot": 2}]
+
+    assert execute(Intent(action="create", slot=2), True, lookup) == "booked"
+    assert execute(Intent(action="verify", slot=2), True, lookup) == "verified"
+    assert calls == ["list_appointments", "list_appointments"]

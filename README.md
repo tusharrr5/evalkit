@@ -17,6 +17,12 @@ On 22 December 2026, both policies ran the same 30 cases against independent Pos
 
 V1 produced six false confirmations and six duplicate bookings. V2 avoided both. Its one failure was `repeat-en`. It verified an existing appointment and returned `verified`, while the frozen contract required `booked`. The saved verdict retains this strict distinction. Review the specific record and claim in State Inspector.
 
+### Follow-up check
+
+The [original failure](https://evalkit.tusharbhojwani.tech/#state-inspector?job=10&case=716) is preserved. The revised V2 prompt distinguishes a conditional request to book from a status inquiry. In one live rerun of `repeat-en`, V2 checked the existing appointment, returned `booked` and made no database change. The targeted check took 4.34 seconds and used 105 input and 18 output tokens. It does not replace the original release gate.
+
+Use **Inspect blocker** or select any mark in the release gate to open a record diff. Use **⌘ K** or **Ctrl K** to find requests, tool failures and pages. The selected case and run travel with a copied inspector URL.
+
 ## Run the demo
 
 With Docker Compose v2 installed, run `docker compose up --build` in the repository root. Open [EvalKit](http://localhost:5173) or the [REST API docs](http://localhost:8000/docs). On first launch FastAPI applies the schema upgrade and commits a real offline comparison before reporting ready. Nginx serves the production build and proxies the API on the same origin. [Health](http://localhost:5173/api/health) shows the migration version, seed run and evidence count. Reloading opens the saved baseline. Use `docker compose down` to stop the services. Job history stays in the database volume.

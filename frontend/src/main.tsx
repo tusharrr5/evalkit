@@ -1,3 +1,6 @@
+import { Lab } from "./lab";
+import { Finder } from "./navigation";
+import { Moon, Sun, ChevronDown, GitCompare } from "lucide-react";
 import { Measurement, Usage } from "./usage";
 import { Tester } from "./tester";
 import { useCallback, useEffect, useState } from "react";
@@ -17,7 +20,6 @@ import {
 	ArrowUpRight,
 	Download,
 	BookOpen,
-	ChevronsUpDown,
 } from "lucide-react";
 import "@fontsource-variable/geist";
 import "./style.css";
@@ -33,7 +35,8 @@ import {
 } from "./utils";
 import { Button } from "./button";
 import { Agents, Scenarios } from "./forms";
-import { Overview, Inspector, Matrix, RunTable } from "./evidence";
+import { Overview } from "./overview";
+import { Inspector, Matrix, RunTable } from "./evidence";
 const baseline = (jobs: Job[]) =>
 	jobs.find(
 		(j) =>
@@ -65,7 +68,7 @@ const icons = [
 	FileText,
 ];
 const descriptions = [
-	"Business outcomes across appointment agents.",
+	"Appointment agent reliability across all tested scenarios.",
 	"Configure the model and prompt for each version.",
 	"Multilingual requests and deterministic business contracts.",
 	"Test how agents handle controlled failures.",
@@ -74,34 +77,88 @@ const descriptions = [
 	"Compare agent performance on identical fixtures.",
 	"Inspect release decisions and download the evidence.",
 ];
+const slug = (name: string) => name.toLowerCase().replaceAll(" ", "-");
+function locationState() {
+	const [name, params] = window.location.hash.slice(1).split("?");
+	const qs = new URLSearchParams(params);
+	return {
+		page: Math.max(
+			0,
+			pages.findIndex((p) => slug(p) === name),
+		),
+		id: Number(qs.get("job")) || 0,
+		run: Number(qs.get("case")) || 0,
+	};
+}
 function App() {
-	const [page, show] = useState(0),
+	const [start] = useState(locationState);
+	const [dark, setDark] = useState(
+		() => localStorage.getItem("theme") === "dark",
+	);
+	useEffect(() => {
+		document.documentElement.dataset.theme = dark ? "dark" : "light";
+		localStorage.setItem("theme", dark ? "dark" : "light");
+	}, [dark]);
+	useEffect(() => {
+		function restore() {
+			const state = locationState();
+			show(state.page);
+			select(state.id);
+			choose(state.run);
+			toggle(false);
+			fail("");
+			say("");
+		}
+		function close(e: KeyboardEvent) {
+			if (e.key === "Escape" && window.matchMedia("(max-width:900px)").matches)
+				toggle(false);
+		}
+		window.addEventListener("popstate", restore);
+		window.addEventListener("keydown", close);
+		return () => {
+			window.removeEventListener("popstate", restore);
+			window.removeEventListener("keydown", close);
+		};
+	}, []);
+
+	const [page, show] = useState(start.page),
 		[collapsed, toggle] = useState(false),
-		[jobs, history] = useState<Job[]>([]),
+		[jobs, setJobs] = useState<Job[]>([]),
 		[job, load] = useState<Job>(),
-		[id, select] = useState(0),
+		[id, select] = useState(start.id),
 		[cases, list] = useState<Scenario[]>([]),
 		[agents, configure] = useState<Agent[]>([]),
 		[error, fail] = useState(""),
 		[notice, say] = useState(""),
-		[run, choose] = useState(0),
+		[run, choose] = useState(start.run),
 		[busy, wait] = useState(false);
-	const go = (name: string) => {
-		show(pages.indexOf(name));
-		if (window.matchMedia("(max-width: 900px)").matches) toggle(false);
+	function go(name: string, nextJob = id || job?.id || 0, nextCase = run) {
+		const target = pages.indexOf(name);
+
+		const qs = new URLSearchParams();
+		if (nextJob) qs.set("job", String(nextJob));
+		if (nextCase) qs.set("case", String(nextCase));
+		const hash = `#${slug(name)}${qs.size ? `?${qs}` : ""}`;
+		if (window.location.hash !== hash) window.history.pushState({}, "", hash);
+		if (nextJob !== job?.id) {
+			select(nextJob);
+			load(undefined);
+		}
+		show(target);
+		choose(nextCase);
+		if (window.matchMedia("(max-width:900px)").matches) toggle(false);
 		say("");
 		fail("");
 		window.scrollTo(0, 0);
-	};
+	}
 	function openRun(next: number) {
-		if (next === (id || baseline(jobs))) return;
-		select(next);
-		choose(0);
-		load(undefined);
+		go(pages[page], next, 0);
 	}
 	function inspect(r: Run) {
-		choose(r.id);
-		go("State Inspector");
+		go("State Inspector", job?.id, r.id);
+	}
+	function switchCase(next: number) {
+		go(pages[page], job?.id, next);
 	}
 	const refresh = useCallback(() => {
 		return Promise.all([
@@ -119,9 +176,17 @@ function App() {
 			try {
 				const data = await api<Job[]>("runs");
 				if (!active) return;
-				history(data);
-				const current = await api<Job>(`runs/${id || baseline(data)}`);
+				setJobs(data);
+				const found = data.find((entry) => entry.id === id);
+				const current = await api<Job>(`runs/${found?.id || baseline(data)}`);
+				if (id && !found && active) {
+					select(0);
+					choose(0);
+					window.history.replaceState({}, "", location.pathname);
+					say("Run unavailable. Showing the default comparison.");
+				}
 				if (!active) return;
+				fail("");
 				load(current);
 				if (showcase) {
 					configure(current.configs);
@@ -132,7 +197,7 @@ function App() {
 			} catch (e) {
 				if (active) {
 					fail(String(e));
-					timer = window.setTimeout(poll, 2500);
+					timer = window.setTimeout(poll, 5000);
 				}
 			}
 		}
@@ -149,10 +214,7 @@ function App() {
 		try {
 			const response = await api<{ id: number }>(path, data, method);
 			if (path === "runs") {
-				select(response.id);
-				load(undefined);
-				choose(0);
-				go("Reliability Lab");
+				go("Reliability Lab", response.id, 0);
 			} else {
 				await refresh();
 				say("Saved successfully");
@@ -176,7 +238,7 @@ function App() {
 	const ready = job?.status === "complete";
 	const demo = showcase ? (
 		<Button onClick={() => go(page === 6 ? "Release Reports" : "Comparison")}>
-			<ArrowUpRight />
+			<GitCompare />
 			{page === 6 ? "View reports" : "Compare agents"}
 		</Button>
 	) : (
@@ -187,17 +249,20 @@ function App() {
 	);
 	return (
 		<div className={collapsed ? "shell compact" : "shell"}>
+			{collapsed && (
+				<button
+					className="scrim"
+					type="button"
+					aria-label="Close navigation"
+					onClick={() => toggle(false)}
+				/>
+			)}
 			<aside>
 				<div className="brand">
-					<svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32">
-						<rect width="32" height="32" rx="9" fill="#795af4" />
+					<svg aria-hidden="true" viewBox="0 0 40 40">
 						<path
-							d="m7 17 6 6 12-13M7 10l5 5 6-6"
-							stroke="white"
-							strokeWidth="3"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-							fill="none"
+							fill="#ff5d22"
+							d="M3 11 21 2l16 8-18 9zM3 21l7-3.5 9 4.5 11-5.5 7 3.5-18 9zM3 31l7-3.5 9 4.5 11-5.5 7 3.5-18 9z"
 						/>
 					</svg>
 					EvalKit
@@ -231,10 +296,10 @@ function App() {
 						rel="noreferrer"
 					>
 						<BookOpen />
-						{showcase ? "GitHub repository" : "API docs"}
+						{showcase ? "GitHub repo" : "API docs"}
 						<ArrowUpRight className="ml-auto" />
 					</a>
-					<div className="flex items-center gap-3 border-t border-white/10 pt-5">
+					<div className="workspace">
 						<span className="avatar">
 							<Bot />
 						</span>
@@ -258,25 +323,55 @@ function App() {
 					<span className="crumb">Workspace</span>
 					<ChevronRight />
 					<b>{pages[page]}</b>
-					<div className="ml-auto flex items-center gap-2 text-xs">
-						<i className={jobs.length ? "dot" : ""} />
-						{showcase
-							? "Recorded PostgreSQL evidence"
-							: jobs.length
-								? "PostgreSQL connected"
-								: "Connecting"}
+					<div className="ml-auto flex gap-3 items-center">
+						<Finder
+							pages={pages}
+							go={go}
+							runs={job?.runs ?? []}
+							inspect={inspect}
+						/>
+						<Button
+							size="icon-sm"
+							variant="ghost"
+							aria-label={dark ? "Light mode" : "Dark mode"}
+							onClick={() => setDark(!dark)}
+						>
+							{dark ? <Sun /> : <Moon />}
+						</Button>
+						<div className="connection">
+							<i className={jobs.length ? "dot" : ""} />
+							{showcase
+								? "Public benchmark"
+								: jobs.length
+									? "PostgreSQL connected"
+									: "Connecting"}
+						</div>
 					</div>
 				</header>
 				<article>
-					<div className="spread">
+					<div className="spread pageTitle">
 						<div>
 							<h1>{pages[page]}</h1>
 							<p>
-								{showcase && page === 1
-									? "Prompts and agent policies used in this run."
-									: showcase && page === 3
-										? "Explore recorded failures and recovery by scenario."
-										: descriptions[page]}
+								{page === 0 && job
+									? `${job.configs
+											.map((a) => a.model)
+											.filter((m, i, all) => all.indexOf(m) === i)
+											.map((m) =>
+												m === "offline"
+													? "Offline demo"
+													: m
+															.replace("gemini-", "Gemini ")
+															.replace("-flash-lite", " Flash-Lite"),
+											)
+											.join(
+												" / ",
+											)}   ·   ${new Date(job.created).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}   ·   ${job.total} evaluations`
+									: showcase && page === 1
+										? "Prompts and agent policies used in this run."
+										: showcase && page === 3
+											? "Explore recorded failures and recovery by scenario."
+											: descriptions[page]}
 							</p>
 						</div>
 						<div className="flex flex-wrap items-center gap-3">
@@ -301,7 +396,7 @@ function App() {
 											</option>
 										))}
 									</select>
-									<ChevronsUpDown />
+									<ChevronDown />
 								</label>
 							)}
 							{[0, 6].includes(page) && demo}
@@ -376,7 +471,7 @@ function App() {
 						<>
 							{page === 0 && (
 								<>
-									<Overview {...props} />
+									<Overview key={job.id} {...props} />
 									<section className="scroll">
 										<h2 className="p-5">Recent runs</h2>
 										<table>
@@ -397,8 +492,7 @@ function App() {
 																type="button"
 																className="link"
 																onClick={() => {
-																	openRun(j.id);
-																	go("Evaluation Runs");
+																	go("Evaluation Runs", j.id, 0);
 																}}
 															>
 																#{j.id}
@@ -434,7 +528,11 @@ function App() {
 											This run tested one version. Run the demo to compare both.
 										</p>
 									)}
-									<Usage job={job} />
+									{page === 3 ? (
+										<Lab key={`lab-${job.id}`} job={job} inspect={inspect} />
+									) : (
+										<Usage job={job} />
+									)}
 									<Matrix key={`matrix-${job.id}`} {...props} />
 									<RunTableCard key={job.id} job={job} inspect={inspect} />
 								</>
@@ -446,7 +544,7 @@ function App() {
 											aria-label="Evaluation"
 											className="self-start"
 											value={r.id}
-											onChange={(e) => choose(Number(e.target.value))}
+											onChange={(e) => switchCase(Number(e.target.value))}
 										>
 											{job.runs.map((x) => (
 												<option key={x.id} value={x.id}>
@@ -459,7 +557,7 @@ function App() {
 											{counterpart && (
 												<Button
 													variant="outline"
-													onClick={() => choose(counterpart.id)}
+													onClick={() => switchCase(counterpart.id)}
 												>
 													<GitCompareArrows />
 													View {counterpart.version} on this case

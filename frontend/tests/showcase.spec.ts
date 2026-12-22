@@ -59,3 +59,44 @@ test("published Gemini evidence, version switching and reports", async ({
 	).toBeLessThanOrEqual(390);
 	expect(errors).toEqual([]);
 });
+
+test("inspect a blocker, restore deep links and find the matching trace", async ({
+	page,
+}) => {
+	test.skip(!process.env.SHOWCASE, "Requires recorded Gemini evidence");
+	const click = (name: string) =>
+		page.getByRole("button", { name, exact: true }).click();
+	await page.goto("/");
+	await click("Agent V1");
+	await expect(page.locator(".hero strong")).toContainText("46.7%");
+	await click("Agent V2");
+	await click("Inspect blocker");
+	await expect(page.getByText(/database matches the contract/i)).toBeVisible();
+	await expect(page).toHaveURL(/#state-inspector.*case=/);
+	await click("Dark mode");
+	await page.reload();
+	await expect(
+		page.getByLabel("Evaluation", { exact: true }).locator("option:checked"),
+	).toContainText("repeat-en");
+	await click("Light mode");
+	await click("View V1 on this case");
+	await expect(
+		page.getByText("Duplicate booking", { exact: true }).first(),
+	).toBeVisible();
+	await page.goBack();
+	await expect(page.getByText(/database matches the contract/i)).toBeVisible();
+	await page.keyboard.press("Control+k");
+	const search = page.getByLabel("Search pages and cases");
+	await search.fill("timeout-en");
+	await search.press("Enter");
+	await expect(
+		page.getByLabel("Evaluation", { exact: true }).locator("option:checked"),
+	).toContainText("timeout-en");
+	await click("Reliability Lab");
+	await click("Slot conflict");
+	await expect(page.locator(".labDetail .example")).toHaveCount(3);
+	await page.locator(".labResult").first().click();
+	await expect(
+		page.getByRole("heading", { name: "State Inspector" }),
+	).toBeVisible();
+});

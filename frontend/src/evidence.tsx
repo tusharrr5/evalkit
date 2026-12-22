@@ -1,17 +1,6 @@
-import { Measurement, Usage, usd } from "./usage";
-import { lazy, Suspense, useState } from "react";
-const Chart = lazy(() => import("./chart"));
-import {
-	ArrowRight,
-	CheckCircle2,
-	CircleX,
-	ChevronRight,
-	Database,
-	Copy,
-	ShieldCheck,
-	TriangleAlert,
-	Activity,
-} from "lucide-react";
+import { Measurement, usd } from "./usage";
+import { useState } from "react";
+import { CheckCircle2, CircleX, ChevronRight, Database } from "lucide-react";
 import { Button } from "./button";
 import { type Job, type Run, label } from "./utils";
 
@@ -88,129 +77,6 @@ export function RunTable({
 				</tbody>
 			</table>
 		</div>
-	);
-}
-export function Overview({ job, go, inspect }: Props) {
-	const runs = job.runs,
-		versions = Object.keys(job.comparison || {});
-	const passed = runs.filter((x) => !x.issues.length).length;
-	const count = (issue: string) =>
-		runs.filter((x) => x.issues.includes(issue)).length;
-	const cards = [
-		{
-			name: "Evaluations",
-			value: runs.length,
-			info: `${new Set(runs.map((r) => r.scenario)).size} unique scenarios`,
-			icon: Activity,
-			color: "purple",
-		},
-		{
-			name: "Pass rate",
-			value: `${Number(((100 * passed) / runs.length).toFixed(1))}%`,
-			info: `${passed} passed`,
-			icon: CheckCircle2,
-			color: "green",
-		},
-		{
-			name: "False completions",
-			value: count("false completion"),
-			info: "Success without a booking",
-			icon: TriangleAlert,
-			color: "red",
-		},
-		{
-			name: "Duplicate bookings",
-			value: count("duplicate booking"),
-			info: "Repeated reservations",
-			icon: Copy,
-			color: "orange",
-		},
-	];
-	const groups = versions.map((v) => runs.filter((r) => r.version === v));
-	return (
-		<>
-			<div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-				{cards.map((c) => (
-					<section key={c.name} className="metric">
-						<div className="flex items-center gap-2">
-							<span className={`icon ${c.color}`}>
-								<c.icon />
-							</span>
-							{c.name}
-						</div>
-						<strong>{c.value}</strong>
-						<small>{c.info}</small>
-					</section>
-				))}
-			</div>
-			<Usage job={job} />
-			<div className="middle">
-				<section className="p-5 min-w-0">
-					<div className="spread">
-						<h2>Passed scenarios</h2>
-						<div className="flex gap-4">
-							{versions.map((v) => (
-								<div className="legend" key={v}>
-									<i
-										style={{ background: v === "V1" ? "#7656e8" : "#09997b" }}
-									/>
-									Agent {v}
-								</div>
-							))}
-						</div>
-					</div>
-					<p>Cumulative passes by scenario order</p>
-					<div className="h-56 mt-4">
-						<Suspense fallback={<p>Loading chart…</p>}>
-							<Chart versions={versions} groups={groups} />
-						</Suspense>{" "}
-					</div>
-				</section>
-				<section className="p-5 flex flex-col">
-					<h2 className="flex gap-2 items-center">
-						<ShieldCheck />
-						Release Gate
-					</h2>
-					{Object.entries(job.comparison || {}).map(([v, g], i) => {
-						const n = groups[i].filter((x) => x.issues.length).length;
-						return (
-							<div className="my-auto py-4" key={v}>
-								<div className="spread">
-									<b>Agent {v}</b>
-									<Badge text={g.verdict} />
-								</div>
-								<div className="bar">
-									<div
-										style={{
-											width: `${g.metrics["Business completion"]}%`,
-											background: v === "V1" ? "#795ce4" : "#09997b",
-										}}
-									/>
-								</div>
-								<div className="spread">
-									<small>
-										{groups[i].length - n} of {groups[i].length} passed
-									</small>
-									<small>{g.metrics["Business completion"]}%</small>
-								</div>
-							</div>
-						);
-					})}
-					<Button variant="outline" onClick={() => go("Comparison")}>
-						View comparison <ArrowRight />
-					</Button>
-				</section>
-			</div>
-			<section>
-				<div className="spread p-5">
-					<h2>Recent evaluations</h2>
-					<Button variant="link" onClick={() => go("Evaluation Runs")}>
-						View all <ArrowRight />
-					</Button>
-				</div>
-				<RunTable runs={runs.slice(-6).reverse()} inspect={inspect} />
-			</section>
-		</>
 	);
 }
 export function Matrix({ job, inspect }: Props) {
@@ -314,6 +180,16 @@ export function Inspector({
 	requiredClaim?: string;
 }) {
 	const states = ["before", "expected", "actual"] as const;
+	const same = JSON.stringify(r.actual) === JSON.stringify(r.expected);
+	const message = r.issues.includes("false completion")
+		? "The agent confirmed a booking that is missing from the database."
+		: r.issues.includes("duplicate booking")
+			? "Multiple appointments occupy the same slot for this customer."
+			: same && r.claim !== requiredClaim
+				? "The database matches the contract, but the agent’s claim differs."
+				: same
+					? "Database records match the contract."
+					: "Database records differ from the expected outcome.";
 	return (
 		<>
 			<section className="p-5">
@@ -323,19 +199,26 @@ export function Inspector({
 					</h2>
 					<Badge text={r.issues.length ? "Fail" : "Pass"} />
 				</div>
-				<p>{r.prompt}</p>
-				<Measurement run={r} />
-				<div className="mt-3">
-					<b>Agent</b> “{r.response}”
+				<div className="exchange">
+					<div>
+						<small>Customer</small>
+						{r.prompt}
+					</div>
+					<div>
+						<small>Agent {r.version}</small>
+						{r.response}
+					</div>
 				</div>
+
 				<div className={r.issues.length ? "bad notice" : "good notice"}>
+					<b className="block mb-1">{message}</b>
 					<div className="mb-1">
 						Contract requires <b>{requiredClaim}</b> · Agent claimed{" "}
 						<b>{r.claim}</b>
 					</div>
-					Reality Check ·{" "}
-					{r.issues.join(" · ") || "Verified against PostgreSQL"}
+					{r.issues.length > 0 && <span>{r.issues.join(" · ")}</span>}
 				</div>
+				<Measurement run={r} />
 			</section>
 			{["appointments", "customers", "slots"].map((table) => {
 				const ids = Array.from(
@@ -344,8 +227,8 @@ export function Inspector({
 				return (
 					<section className="scroll" key={table}>
 						<h2 className="p-5 flex items-center gap-2">
-							<Database />
-							{label(table)}
+							<Database /> {label(table)}{" "}
+							<small className="swipe">Swipe to see all states →</small>
 						</h2>
 						<table className="diff">
 							<thead>
@@ -376,7 +259,7 @@ export function Inspector({
 												const mismatch =
 													i === 2 &&
 													JSON.stringify(x) !== JSON.stringify(rows[1]);
-												const slot = r.actual.slots.find(
+												const slot = r[states[i]].slots.find(
 													(y) => y.id === x?.slot,
 												);
 												return (
@@ -404,7 +287,7 @@ export function Inspector({
 														{x?.customer && (
 															<div>
 																{
-																	r.actual.customers.find(
+																	r[states[i]].customers.find(
 																		(c) => c.id === x.customer,
 																	)?.name
 																}{" "}

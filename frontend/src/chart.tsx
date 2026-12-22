@@ -32,10 +32,14 @@ export default function Chart({
 						<linearGradient key={v} id={v} x1="0" y1="0" x2="0" y2="1">
 							<stop
 								offset="0%"
-								stopColor={v === "V1" ? "#7656e8" : "#09997b"}
+								stopColor={v === "V1" ? "#9a99a4" : "#fa5a24"}
 								stopOpacity={0.19}
 							/>
-							<stop offset="100%" stopColor="white" stopOpacity={0} />
+							<stop
+								offset="100%"
+								stopColor={v === "V1" ? "#9a99a4" : "#fa5a24"}
+								stopOpacity={0}
+							/>
 						</linearGradient>
 					))}
 				</defs>
@@ -48,13 +52,20 @@ export default function Chart({
 					minTickGap={20}
 				/>
 				<YAxis axisLine={false} tickLine={false} allowDecimals={false} />
-				<Tooltip labelFormatter={(x) => `Scenarios tested: ${x}`} />
+				<Tooltip
+					contentStyle={{
+						background: "var(--panel)",
+						borderColor: "var(--border)",
+						borderRadius: 10,
+					}}
+					labelFormatter={(x) => `Scenarios tested: ${x}`}
+				/>
 				{[...versions].reverse().map((v) => (
 					<Area
 						key={v}
 						name={`Agent ${v}`}
 						dataKey={v}
-						stroke={v === "V1" ? "#7656e8" : "#09997b"}
+						stroke={v === "V1" ? "#9a99a4" : "#fa5a24"}
 						isAnimationActive={false}
 						strokeWidth={2.5}
 						fill={`url(#${v})`}

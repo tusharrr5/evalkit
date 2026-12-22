@@ -20,6 +20,13 @@ def plan(agent, r):
     from google import genai
     from google.genai import types
 
+    instructions = agent.prompt
+    if agent.version == "V2":
+        instructions += (
+            " Use create when the user wants a booking if none exists, including "
+            "conditional requests to avoid duplicates. The booking tool checks "
+            "for an existing appointment first. Use verify only for a status inquiry."
+        )
     with genai.Client(
         api_key=environ["GEMINI_API_KEY"], http_options={"timeout": 30000}
     ) as client:
@@ -27,7 +34,7 @@ def plan(agent, r):
             model=agent.model,
             contents=r["user_prompt"],
             config=types.GenerateContentConfig(
-                system_instruction=agent.prompt
+                system_instruction=instructions
                 + " Today is Tue 1 Jan 2030 IST. Slot 1 Thursday 4pm, slot 2 Friday 11am. Select requested destination. Use clarify for ambiguous input.",
                 response_mime_type="application/json",
                 response_schema=Intent,
